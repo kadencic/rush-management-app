@@ -1013,9 +1013,9 @@ function viewRoster(){
   if(q)list=list.filter(b=>b.name.toLowerCase().includes(q));
   list.sort((a,b)=>a.name.localeCompare(b.name));
   const lbl=ROLES[sess.role].label;
-  if(CLOUD&&!all.length)return `<main class="land"><div class="bgletters" aria-hidden="true">ΣΦΕ</div><div class="landin narrowland">
+  if(CLOUD)return `<main class="land"><div class="bgletters" aria-hidden="true">ΣΦΕ</div><div class="landin narrowland">
     <div class="lhead"><button class="lback" data-act="logout">← Different code</button><span class="lchip">${icon(ROLE_ICON[sess.role])}${esc(lbl)}</span></div>
-    <div class="rosterhead"><h1>Welcome</h1><p>${sess.role==='rush'&&!S.brothers.length?'No brothers are set up yet. Add your name to start, then add the rest of the chapter in Setup.':'No one is on '+esc(lbl)+' yet. Type your name to start.'}</p></div>
+    <div class="rosterhead"><h1>Who are you?</h1><p>Type your name to sign in as ${esc(lbl)}.</p></div>
     <section class="signin"><label class="cl" for="selfname">Your name</label><div class="codebox"><input id="selfname" data-field="selfName" autocomplete="name" value="${esc(ui.f.selfName||'')}" placeholder="Your name"><button data-act="addSelf">Continue</button></div></section>
   </div></main>`;
   const empty=all.length?'<p class="lfoot">No names match. Try a last name.</p>':`<div class="noone"><b>No one is assigned to ${esc(lbl)} yet.</b><p>The rush chair adds brothers and gives them roles in Setup. Once he does, their names show up here.</p><button class="btn" data-act="logout">Pick a different role</button></div>`;
@@ -1025,7 +1025,6 @@ function viewRoster(){
     <section class="signin">
       ${(all.length>6||q)?`<input class="lsearch" data-field="rq" data-live placeholder="Search names" aria-label="Search names" value="${esc(ui.f.rq||'')}">`:''}
       <div class="names">${list.map(b=>`<button class="tile" data-act="pick" data-id="${b.id}">${av(b)}<span class="tt"><b>${esc(b.name)}</b><code>${esc(postLabel(b.id))}</code></span><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true">${ICONS.chev}</svg></button>`).join('')||empty}</div>
-      ${CLOUD?`<label class="cl" for="selfname" style="margin-top:18px">Not on the list? Type your name</label><div class="codebox"><input id="selfname" data-field="selfName" autocomplete="name" value="${esc(ui.f.selfName||'')}" placeholder="Your name"><button data-act="addSelf">Continue</button></div>`:''}
     </section>
   </div></main>`;
 }
@@ -1596,6 +1595,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.id==='code'){e.preventDefault();ACT.login()}
+  if(e.key==='Enter'&&e.target.id==='selfname'){e.preventDefault();ACT.addSelf()}
   if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][data-act]')){e.preventDefault();e.target.click();return}
   if(e.key==='Enter'&&e.target.id==='gsearch'){e.preventDefault();const first=document.querySelector('.results .item');if(first)first.click()}
   if(e.key==='Escape'&&ui.modal){ui.modal=null;ui.hist=[];render()}
