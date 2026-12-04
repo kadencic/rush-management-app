@@ -576,6 +576,10 @@ body.nav #toast{bottom:calc(82px + env(safe-area-inset-bottom,0px))}
   .kv{grid-template-columns:110px 1fr}
 }
 @media (prefers-reduced-motion:reduce){.sheet.enter{animation:none}#toast{transition:none}}
+.landin.narrowland{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important;max-width:540px;align-items:stretch}
+.landin.narrowland>*{grid-column:1/-1!important}
+.narrowland .signin{margin-top:0}
+.narrowland .signin .cl+.codebox{margin-bottom:0}
 </style>
 </head>
 <body>
