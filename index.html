@@ -1009,9 +1009,9 @@ function viewRoster(){
   if(q)list=list.filter(b=>b.name.toLowerCase().includes(q));
   list.sort((a,b)=>a.name.localeCompare(b.name));
   const lbl=ROLES[sess.role].label;
-  if(CLOUD&&sess.role==='rush'&&!all.length)return `<main class="land"><div class="bgletters" aria-hidden="true">ΣΦΕ</div><div class="landin narrowland">
-    <div class="lhead"><button class="lback" data-act="logout">← Different code</button><span class="lchip">${icon(ROLE_ICON.rush)}${esc(lbl)}</span></div>
-    <div class="rosterhead"><h1>Welcome</h1><p>No brothers are set up yet. Add your name to start, then add the rest of the chapter in Setup.</p></div>
+  if(CLOUD&&!all.length)return `<main class="land"><div class="bgletters" aria-hidden="true">ΣΦΕ</div><div class="landin narrowland">
+    <div class="lhead"><button class="lback" data-act="logout">← Different code</button><span class="lchip">${icon(ROLE_ICON[sess.role])}${esc(lbl)}</span></div>
+    <div class="rosterhead"><h1>Welcome</h1><p>${sess.role==='rush'&&!S.brothers.length?'No brothers are set up yet. Add your name to start, then add the rest of the chapter in Setup.':'No one is on '+esc(lbl)+' yet. Type your name to start.'}</p></div>
     <section class="signin"><label class="cl" for="selfname">Your name</label><div class="codebox"><input id="selfname" data-field="selfName" autocomplete="name" value="${esc(ui.f.selfName||'')}" placeholder="Your name"><button data-act="addSelf">Continue</button></div></section>
   </div></main>`;
   const empty=all.length?'<p class="lfoot">No names match. Try a last name.</p>':`<div class="noone"><b>No one is assigned to ${esc(lbl)} yet.</b><p>The rush chair adds brothers and gives them roles in Setup. Once he does, their names show up here.</p><button class="btn" data-act="logout">Pick a different role</button></div>`;
@@ -1021,6 +1021,7 @@ function viewRoster(){
     <section class="signin">
       ${(all.length>6||q)?`<input class="lsearch" data-field="rq" data-live placeholder="Search names" aria-label="Search names" value="${esc(ui.f.rq||'')}">`:''}
       <div class="names">${list.map(b=>`<button class="tile" data-act="pick" data-id="${b.id}">${av(b)}<span class="tt"><b>${esc(b.name)}</b><code>${esc(postLabel(b.id))}</code></span><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true">${ICONS.chev}</svg></button>`).join('')||empty}</div>
+      ${CLOUD?`<label class="cl" for="selfname" style="margin-top:18px">Not on the list? Type your name</label><div class="codebox"><input id="selfname" data-field="selfName" autocomplete="name" value="${esc(ui.f.selfName||'')}" placeholder="Your name"><button data-act="addSelf">Continue</button></div>`:''}
     </section>
   </div></main>`;
 }
@@ -1475,7 +1476,9 @@ const ACT={
   quick(d){signIn(d.code)},
   pick(d){sess.bro=d.id;if(roleOf(d.id)!==sess.role){assignRole(d.id,sess.role);persist()}ui.tab=TABS[sess.role][0];saveSess();render();window.scrollTo(0,0)},
   addSelf(){const name=(ui.f.selfName||'').trim();if(!name){toast('Type your name first.');return}
-    const b={id:'b'+Date.now().toString(36)+Math.floor(Math.random()*99),name};S.brothers.push(b);assignRole(b.id,'rush');
+    let b=S.brothers.find(x=>x.name.toLowerCase()===name.toLowerCase());
+    if(!b){b={id:'b'+Date.now().toString(36)+Math.floor(Math.random()*99),name};S.brothers.push(b)}
+    assignRole(b.id,sess.role);
     delete ui.f.selfName;sess.bro=b.id;ui.tab=TABS[sess.role][0];saveSess();commit();window.scrollTo(0,0)},
   roleSheet(d){if(!can('roles'))return;ui.anim=!ui.modal;ui.modal={t:'role',id:d.id};render()},
   setrole(d){if(!can('roles'))return;const b=bro(d.id);assignRole(d.id,d.v);if(d.id===sess.bro)ui.modal=null;commit();toast((b?b.name:'He')+' is now '+ROLES[d.v].label)},
