@@ -751,7 +751,9 @@ function readStore(){try{const raw=localStorage.getItem(KEY);if(raw){const s=JSO
 function persist(){if(CLOUD){scheduleSync();return true}try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){memStore=S;toast('This device couldn’t save. Changes last until you close the page.');return false}}
 function loadSess(){try{const raw=sessionStorage.getItem(SKEY);if(raw){const s=JSON.parse(raw);if(s&&ROLES[s.role])return s}}catch(e){}return{role:null,bro:null}}
 function saveSess(){try{sessionStorage.setItem(SKEY,JSON.stringify(sess))}catch(e){}}
-function commit(){normalizeRooms();persist();render()}
+const night=()=>((doorRoom()||{}).night)||1;
+function tagNight(){const n=night();[S.events,S.floor,S.interviews].forEach(a=>a.forEach(o=>{if(o.night==null)o.night=n}))}
+function commit(){normalizeRooms();tagNight();persist();render()}
 
 /* ---------- cloud sync (Supabase) ----------
    Every room, brother, role, PNM, move, score and interview is its own row in rush_records.
@@ -982,7 +984,7 @@ const ROLE_TONE={kitchen:'k',living:'l',rush:'g'};
 const ROLE_SHORT={door:'Check-in/out'};
 function emberField(){let h='';for(let i=0;i<18;i++){const x=(i*53+17)%100,d=((i*37)%90)/10,t=7+((i*29)%60)/10,sz=3+(i*7)%5,dx=((i*13)%40)-20;h+=`<i style="--x:${x}%;--d:${d}s;--t:${t}s;--s:${sz}px;--dx:${dx}px"></i>`}return `<div class="embers" aria-hidden="true">${h}</div>`}
 function viewLogin(){
-  const inHouse=S.pnms.length-S.pnms.filter(p=>p.status==='walked').length;
+  const inHouse=S.pnms.filter(p=>p.loc!=='left').length;
   const day=new Date().toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});
   const intro=!ui.introDone;ui.introDone=true;if(intro)ui.runCount=true;
   let n=4;
@@ -1048,7 +1050,7 @@ function chrome(){
   const where=p&&p.job===ROLES[sess.role].job&&p.room&&room(p.room)?roomLabel(room(p.room)):ROLES[sess.role].label;
   const canFind=can('profile');
   const find=canFind?`<div class="find" role="search">${icon('all')}<input id="gsearch" data-field="gq" data-live type="text" enterkeyhint="search" placeholder="Search PNMs and brothers" aria-label="Search PNMs and brothers" autocomplete="off" value="${esc(ui.f.gq||'')}">${ui.f.gq?'<button class="fclear" data-act="gclear" aria-label="Clear search">×</button>':''}${searchResults()}</div>`:'';
-  const top=`<header class="top"><div class="hbar ${canFind?'has-find':''}"><div class="mark"><b>ΣΦΕ</b><span>Rush</span></div>${find}<div class="who"><span class="whotext"><b>${esc(b?b.name:'')}</b><span>${esc(where)}</span></span>${b?av(b):''}</div><button class="signout" data-act="logout">Sign out</button></div>${tabs.length>1?`<nav class="toptabs" aria-label="Sections">${tabs.map(t=>`<button data-act="tab" data-tab="${t}" ${ui.tab===t?'aria-current="page"':''}>${TABNAME[t]}</button>`).join('')}</nav>`:''}</header>`;
+  const top=`<header class="top"><div class="hbar ${canFind?'has-find':''}"><div class="mark"><b>ΣΦΕ</b><span>Rush</span></div>${find}<div class="who"><span class="whotext"><b>${esc(b?b.name:'')}</b><span>${esc(where)} · Night ${night()}</span></span>${b?av(b):''}</div><button class="signout" data-act="logout">Sign out</button></div>${tabs.length>1?`<nav class="toptabs" aria-label="Sections">${tabs.map(t=>`<button data-act="tab" data-tab="${t}" ${ui.tab===t?'aria-current="page"':''}>${TABNAME[t]}</button>`).join('')}</nav>`:''}</header>`;
   const bottom=tabs.length>1?`<nav class="bnav" aria-label="Sections">${tabs.map(t=>`<button data-act="tab" data-tab="${t}" ${ui.tab===t?'aria-current="page"':''}><span class="icw">${icon(t)}</span><span>${TABNAME[t]}</span></button>`).join('')}</nav>`:'';
   return{top,bottom};
 }
@@ -1191,13 +1193,26 @@ function trackCard(p){
     ${p.instruction?`<div class="pend">Headed to ${esc(locName(p.instruction.to))}. Check-in/out will log it.</div>`:''}</article>`;
 }
 function viewFront(){
-  const active=S.pnms.filter(p=>p.status==='active').sort((a,b)=>b.checkedInAt-a.checkedInAt);
+  const active=S.pnms.filter(p=>p.status==='active'&&p.loc!=='left').sort((a,b)=>b.checkedInAt-a.checkedInAt);
+  const back=S.pnms.filter(p=>p.status==='active'&&p.loc==='left').sort((a,b)=>a.name.localeCompare(b.name));
   const done=S.pnms.filter(p=>p.status!=='active').sort((a,b)=>b.checkedInAt-a.checkedInAt);
   const open=ui.frontForm!==false||!active.length;
   const form=open?checkinForm():`<button class="btn go block" data-act="fform" data-v="1">Check in a new PNM</button>`;
   return head('Front door','Check guys in and send them into the house. Check-in/out moves them from there, and you can follow each guy’s night below.')+
-    `<div class="layout-door"><div>${form}</div><section><div class="colhead"><h2>In the house</h2><span class="pill">${active.length}</span></div>${active.map(trackCard).join('')||'<div class="panel empty">No one’s checked in yet. Add his name and tap Check in to start.</div>'}
+    `<div class="layout-door"><div>${form}${returning(back)}</div><section><div class="colhead"><h2>In the house</h2><span class="pill">${active.length}</span></div>${active.map(trackCard).join('')||'<div class="panel empty">No one’s checked in yet. Add his name and tap Check in to start.</div>'}
     ${done.length?`<h2 class="subhead">Decided <span class="pill">${done.length}</span></h2><div class="group">${done.map(p=>`<button class="item tap" data-act="profile" data-id="${p.id}">${av(p)}<span class="grow"><span class="name">${esc(p.name)}</span><span class="rowmeta">${locPill(p)}</span></span></button>`).join('')}</div>`:''}</section></div>`;
+}
+
+function returning(back){
+  if(!back.length)return '';
+  const q=(ui.f.rbq||'').trim().toLowerCase(),list=q?back.filter(p=>p.name.toLowerCase().includes(q)):back;
+  const dests=S.rooms.filter(x=>x.kind==='floor'||x.kind==='wait');
+  const last=p=>{const ev=S.events.filter(e=>e.pnm===p.id&&e.to==='left').sort((a,b)=>b.t-a.t)[0];return ev&&ev.from&&room(ev.from)?room(ev.from):null};
+  return `<section class="panel section"><div class="colhead"><h2>Coming back</h2><span class="pill">${back.length}</span></div>
+    <p class="muted small" style="margin-top:4px">Guys from earlier nights who haven’t been decided yet. Check him back in where he should start tonight. Pick Large if he still needs interviews.</p>
+    ${back.length>5?`<input class="in" data-field="rbq" data-live placeholder="Search his name" aria-label="Search returning PNMs" value="${esc(ui.f.rbq||'')}" style="margin-top:10px">`:''}
+    <div class="group" style="margin-top:10px">${list.map(p=>{const lr=last(p);return `<div class="item" style="flex-wrap:wrap;gap:8px">${av(p,'sm')}<span class="grow"><span class="name">${esc(p.name)}</span><span class="rowmeta">${lr?'Last seen in '+esc(lr.name):''}${ivStats(p.id).n?' · '+plural(ivStats(p.id).n,'interview'):''}</span></span><span class="chips">${dests.map(x=>`<button class="chip" data-act="recheck" data-id="${p.id}" data-to="${x.id}">${esc(x.name)}</button>`).join('')}</span></div>`}).join('')||'<p class="muted small" style="padding:8px 0">No one matches that name.</p>'}</div>
+  </section>`;
 }
 
 /* ---------- roles: permissions follow the role ---------- */
@@ -1339,7 +1354,7 @@ function viewSetup(){
     ${ui.nbErr?`<p class="err">${esc(ui.nbErr)}</p>`:''}
     <button class="btn go block" data-act="nbAdd" style="margin-top:16px">${nbRole?'Add him as '+esc(ROLES[nbRole].label):'Add brother'}</button></section>`;
   const rosterNow=`<section class="panel section"><h2>Who’s on what tonight</h2><p class="muted small" style="margin-top:4px">These are the names each role sees when signing in. Tap a name to change his role.</p><div class="rosternow">${Object.keys(ROLES).map(k=>{const bs=S.brothers.filter(b=>roleOf(b.id)===k).sort((a,b)=>a.name.localeCompare(b.name));return `<div class="rn-row"><span class="rn-role">${icon(ROLE_ICON[k])}${esc(ROLES[k].label)}</span><span class="rn-names">${bs.map(b=>`<button class="chip" data-act="roleSheet" data-id="${b.id}">${esc(b.name)}</button>`).join('')||'<span class="muted small">No one yet</span>'}</span></div>`}).join('')}</div></section>`;
-  return head('Setup','Brothers, codes, and rooms for tonight.')+newBro+rosterNow+`<div class="section"></div>`+codes+rooms+demo;
+  return head('Setup','Brothers, codes, and rooms for tonight.')+`<section class="panel"><h2>Night ${night()}</h2><p class="muted small" style="margin-top:4px">When tonight wraps up, start the next night. Everyone left in the house is signed out for tonight. All scores, interviews and bids are kept, and every move, score and interview is labeled with its night.</p><div class="actions"><button class="btn" data-act="nextNight" ${sess.role==='rush'?'':'disabled'}>Start Night ${night()+1}</button></div></section><div class="section"></div>`+newBro+rosterNow+`<div class="section"></div>`+codes+rooms+demo;
 }
 
 /* ---------- profile sheet ---------- */
@@ -1366,7 +1381,7 @@ function profileSheet(pid){
   }
   const legacy=p.legacy?'Yes, '+[p.legacyName,p.legacyChapter,p.legacyYear].filter(Boolean).map(esc).join(', '):'No';
   html+=`<details class="psec"><summary><span>Info</span></summary><div class="body"><dl class="kv"><dt>Phone</dt><dd>${esc(p.phone||'—')}</dd><dt>Graduation</dt><dd>${esc(p.grad||'—')}</dd><dt>BMS applied</dt><dd>${p.bms?'Yes':'No'}</dd><dt>Legacy</dt><dd>${legacy}</dd><dt>Point of contact</dt><dd>${esc(p.poc?broName(p.poc):'—')}</dd><dt>Checked in</dt><dd>${fmtT(p.checkedInAt)}</dd></dl></div></details>`;
-  const tl=S.events.filter(e=>e.pnm===pid).sort((a,b)=>a.t-b.t).map(e=>`<li><b>${fmtT(e.t)}</b><span>${e.kind==='checkin'?'Checked in at '+esc(locName(e.to)):'Moved to '+esc(locName(e.to))} <span class="meta">Logged by ${esc(broName(e.by))}</span></span></li>`).join('');
+  const tl=S.events.filter(e=>e.pnm===pid).sort((a,b)=>a.t-b.t).map(e=>`<li><b>${e.night?'N'+e.night+' · ':''}${fmtT(e.t)}</b><span>${e.kind==='endnight'?'Night ended':e.kind==='checkin'?'Checked in at '+esc(locName(e.to)):'Moved to '+esc(locName(e.to))} <span class="meta">Logged by ${esc(broName(e.by))}</span></span></li>`).join('');
   html+=`<details class="psec"><summary><span>Timeline</span></summary><div class="body"><ul class="timeline">${tl}</ul></div></details>`;
   return html;
 }
@@ -1386,7 +1401,7 @@ function broSheet(id){
     html+=`<details class="psec" open><summary><span>His panel’s interviews: ${ivs.length?plural(ivs.length,'interview')+', '+f2(mean(ivs.map(i=>i.r)))+' average':'none yet'}</span></summary><div class="body">${ivs.map(i=>{const x=pnm(i.pnm);return `<div class="rg"><h3><button class="lnk" data-act="profile" data-id="${i.pnm}">${esc(x?x.name:'')}</button>${sc(i.r)}</h3><p class="meta" style="margin-top:6px">${esc(ivWhere(i))}, ${fmtT(i.t)}</p>${i.comments?`<p style="margin-top:6px">${esc(i.comments)}</p>`:''}</div>`}).join('')||'<p class="muted" style="padding-top:10px">His panel hasn’t submitted an interview yet.</p>'}</div></details>`;
   }
   if(logged.length){
-    html+=`<details class="psec"><summary><span>Moves he logged: ${logged.length}</span></summary><div class="body"><ul class="timeline">${logged.slice(0,40).map(e=>{const x=pnm(e.pnm);return `<li><b>${fmtT(e.t)}</b><span>${x?`<button class="lnk" data-act="profile" data-id="${x.id}">${esc(x.name)}</button>`:''} ${e.kind==='checkin'?'checked in at the':'to'} ${esc(locName(e.to))}</span></li>`}).join('')}</ul></div></details>`;
+    html+=`<details class="psec"><summary><span>Moves he logged: ${logged.length}</span></summary><div class="body"><ul class="timeline">${logged.slice(0,40).map(e=>{const x=pnm(e.pnm);return `<li><b>${e.night?'N'+e.night+' · ':''}${fmtT(e.t)}</b><span>${x?`<button class="lnk" data-act="profile" data-id="${x.id}">${esc(x.name)}</button>`:''} ${e.kind==='checkin'?'checked in at the':'to'} ${esc(locName(e.to))}</span></li>`}).join('')}</ul></div></details>`;
   }
   if(!given.length&&!ivs.length&&!logged.length&&!['kitchen','living','panel'].includes(post.job))html+=`<p class="muted" style="margin-top:16px">${esc(JOBS[post.job]||'This brother')} doesn’t score PNMs, so there’s nothing to show yet.</p>`;
   return html;
@@ -1507,10 +1522,17 @@ const ACT={
     S.floor.push({pnm:d.id,bro:sess.bro,room:rid,r,t:Date.now()});commit();toast(x.name+' scored '+r+' in the '+locName(rid))},
   checkin(){const f=ui.f,name=(f.ci_name||'').trim();
     if(!name){ui.err='Add his name to check him in.';render();return}
+    const dup=S.pnms.find(x=>x.status==='active'&&x.loc==='left'&&x.name.toLowerCase()===name.toLowerCase());
+    if(dup){ui.err=dup.name+' came on an earlier night. Check him back in under Coming back.';render();return}
     const p=newPnm({name,phone:(f.ci_phone||'').trim(),grad:f.ci_grad,bms:f.ci_bms,legacy:f.ci_legacy,legacyName:(f.ci_ln||'').trim(),legacyChapter:(f.ci_lc||'').trim(),legacyYear:(f.ci_ly||'').trim(),poc:f.ci_poc},f.ci_photo);
     const okTo=r=>!!r&&(r.kind==='floor'||r.kind==='wait');const to=okTo(room(f.ci_to))?f.ci_to:(roomsOf('floor')[0]||{}).id;if(to&&to!==p.loc){logEvent(p.id,to);p.loc=to}
     ['ci_name','ci_phone','ci_grad','ci_bms','ci_legacy','ci_ln','ci_lc','ci_ly','ci_poc','ci_photo','ci_to','ci_more'].forEach(k=>delete f[k]);ui.err='';if(sess.role==='front')ui.frontForm=false;commit();toast(p.name+' checked in, now in '+inRoom(p.loc))},
   setTo(d){ui.f.ci_to=d.v;render()},
+  recheck(d){const p=pnm(d.id),r=room(d.to);if(!p||!r)return;logEvent(p.id,r.id,'checkin');p.loc=r.id;p.instruction=null;p.checkedInAt=Date.now();commit();toast(p.name+' is back. Sent to '+locName(r.id)+'.')},
+  nextNight(){if(sess.role!=='rush')return;const n=night(),inside=S.pnms.filter(p=>p.loc!=='left');
+    if(!window.confirm('Start Night '+(n+1)+'? Everyone still in the house ('+inside.length+') will be signed out for tonight. Their scores and interviews are kept, and undecided guys can be checked back in next night.'))return;
+    inside.forEach(p=>{logEvent(p.id,'left','endnight');p.loc='left';p.instruction=null});
+    tagNight();const d=doorRoom();if(d)d.night=n+1;commit();toast('Night '+(n+1)+' started.')},
   broom(d){ui.boardRoom=d.v;render()},
   move(d){move(d.id,d.to)},
   instruct(d){instruct(d.id,d.to)},
